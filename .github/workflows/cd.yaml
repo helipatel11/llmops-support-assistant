@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      IMAGE: 183631323298.dkr.ecr.us-east-1.amazonaws.com/llmops-support-assistant:${{ github.event.workflow_run.head_sha }}
+      TAG: ${{ github.event.workflow_run.head_sha }}
 
     steps:
       - name: Setup SSH
@@ -38,8 +38,12 @@ jobs:
       - name: Deploy the image built by CI
         run: |
           ssh -o StrictHostKeyChecking=no \
-          ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} bash -s -- "$IMAGE" << 'EOF'
+          ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} bash -s -- "$TAG" << 'EOF'
           set -e
+          # Keep the registry/repo the Deployment already runs; change only the tag.
+          current=$(kubectl -n llmops get deployment/support-assistant \
+            -o jsonpath='{.spec.template.spec.containers[0].image}')
+          set -- "${current%:*}:$1"
           kubectl -n llmops set image deployment/support-assistant ingest="$1" support-assistant="$1"
           kubectl -n llmops annotate deployment/support-assistant --overwrite \
             kubernetes.io/change-cause="CD: $1"

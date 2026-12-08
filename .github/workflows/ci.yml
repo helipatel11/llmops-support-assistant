@@ -11,7 +11,6 @@ permissions:
 
 env:
   AWS_REGION: us-east-1
-  ECR_REGISTRY: 183631323298.dkr.ecr.us-east-1.amazonaws.com
   ECR_REPOSITORY: llmops-support-assistant
 
 jobs:
@@ -63,16 +62,19 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::183631323298:role/llmops-github-ci
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}  # repo variable: the CI role ARN (terraform output github_ci_role_arn)
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Login to Amazon ECR
+        id: ecr
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
       - name: Build and push image tagged with the commit SHA
+        env:
+          ECR_REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
           docker buildx build \
             --platform linux/amd64 \
